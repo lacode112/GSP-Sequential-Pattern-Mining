@@ -112,9 +112,9 @@ class SequenceDatabaseManager:
         self._validate_database()
         return self.database
 
-    def get_sequence(self, sequence_id):
+    def get_sequence(self, sequence_id: str) -> tuple[frozenset[str], ...]:
         self._validate_database()
-        return self.database.get_sequence(sequence_id)
+        return self.database.sequences[sequence_id]
 
     def summary(self):
         self._validate_database()
