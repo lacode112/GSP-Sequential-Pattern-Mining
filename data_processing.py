@@ -48,6 +48,12 @@ class DataLoader:
 class EshopPreprocessor:
     """Preprocess E-shop clickstream data for sequence mining."""
 
+    REQUIRED_COLUMNS = (
+        "session ID",
+        "order",
+        "page 2 (clothing model)"
+    )
+
     def __init__(self, raw_records):
         self.raw_records = raw_records
         # Thông tin thống kê về dữ liệu thô
@@ -55,6 +61,11 @@ class EshopPreprocessor:
         self.missing_records = 0
         self.duplicate_records = 0
         self.invalid_records = 0
+
+        self.handle_missing_values()
+        self.remove_exact_duplicates()
+        self.validate_records()
+
     def to_records(self):
         rows = sorted(
             self.raw_records,
@@ -88,7 +99,7 @@ class EshopPreprocessor:
         print("-" * 60)
 
         print(
-            f"Số bản ghi trùng được loại bỏ: "
+            f"Số bản ghi bị loại bỏ: "
             f"{self.original_count - remaining:,}"
         )
     def handle_missing_values(self):
@@ -128,8 +139,12 @@ class EshopPreprocessor:
                 session_id = str(row["session ID"]).strip()
                 transaction_id = str(row["order"]).strip()
                 item = str(row["page 2 (clothing model)"]).strip()
-                # Check numeric transaction order.
+                #Kt mã phiên và mã sản phẩm ko đc trống
+                if not session_id or not item:
+                    raise ValueError
+                #kt thứ tự giao dịch phải là giá trị số
                 order_value = float(transaction_id)
+                #kt thứ tự giao dịch phải lớn hơn 0
                 if order_value <= 0:
                     raise ValueError
                 # Each session should have one click per order.
