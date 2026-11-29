@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 from dataclasses import dataclass
 from pathlib import Path
+from collections import Counter
 from typing import Iterable
 
 
@@ -28,8 +29,6 @@ class SequenceDatabase:
 class DataLoader:
     """Đọc và kiểm tra tính hợp lệ của tệp CSV thô."""
 
-    REQUIRED_COLUMNS = {"sequence_id", "transaction_id", "items"}
-
     @staticmethod
     def load_csv(file_path: str | Path) -> list[dict[str, str]]:
         """Load rows from CSV and validate the required column names."""
@@ -38,12 +37,115 @@ class DataLoader:
             raise FileNotFoundError(f"Dataset not found: {path}")
 
         with path.open("r", encoding="utf-8-sig", newline="") as file:
-            reader = csv.DictReader(file)
+            reader = csv.DictReader(file, delimiter=";")
+
             columns = set(reader.fieldnames or [])
-            missing = DataLoader.REQUIRED_COLUMNS - columns
-            if missing:
-                raise ValueError(f"Missing required CSV columns: {sorted(missing)}")
-            return list(reader)
+            records = list(reader)
+
+        return records
+        
+
+class EshopPreprocessor:
+    """Preprocess E-shop clickstream data for sequence mining."""
+
+    def __init__(self, raw_records):
+        self.raw_records = raw_records
+        # Thông tin thống kê về dữ liệu thô
+        self.original_count = len(raw_records)
+        self.missing_records = 0
+        self.duplicate_records = 0
+        self.invalid_records = 0
+    def to_records(self):
+        rows = sorted(
+            self.raw_records,
+            key=lambda row: (
+                DataPreprocessor._transaction_sort_key(
+                    row["session ID"]
+                ),
+                DataPreprocessor._transaction_sort_key(
+                    row["order"]
+                )
+            )
+        )
+        return [
+            {
+                "sequence_id": str(row["session ID"]),
+                "transaction_id": str(row["order"]),
+                "items": str(row["page 2 (clothing model)"])
+            }
+            for row in rows
+        ]
+    def print_preprocessing_summary(self):
+        """Trực quan hóa kết quả tiền xử lý dữ liệu."""
+        remaining = len(self.raw_records)
+        print("Tổng quan về tiền xử lý dữ liệu E-shop")
+        print(f"Số bản ghi ban đầu:       {self.original_count:,}")
+        print(f"Số bản ghi thiếu:        {self.missing_records:,}")
+        print(f"Số bản ghi trùng:       {self.duplicate_records:,}")
+        print(f"Số bản ghi không hợp lệ:        {self.invalid_records:,}")
+        print(f"Số bản ghi được giữ lại:      {remaining:,}")
+
+        print("-" * 60)
+
+        print(
+            f"Số bản ghi trùng được loại bỏ: "
+            f"{self.original_count - remaining:,}"
+        )
+    def handle_missing_values(self):
+        """Loại bỏ các bản ghi thiếu thông tin chuỗi thiết yếu."""
+        valid_records = []
+        for row in self.raw_records:
+            if any(
+                row.get(column) is None
+                or str(row.get(column)).strip() == ""
+                for column in self.REQUIRED_COLUMNS
+            ):
+                self.missing_records += 1
+                continue
+            valid_records.append(row)
+        self.raw_records = valid_records
+        return valid_records
+    def remove_exact_duplicates(self):
+        """Loại bỏ các bản ghi thô trùng lặp chính xác."""
+        unique_records = []
+        seen = set()
+        for row in self.raw_records:
+            # Use all original columns to identify exact duplicates.
+            row_key = tuple(sorted(row.items()))
+            if row_key in seen:
+                self.duplicate_records += 1
+                continue
+            seen.add(row_key)
+            unique_records.append(row)
+        self.raw_records = unique_records
+        return unique_records
+    def validate_records(self):
+        """Kiểm tra các trường thiết yếu và định danh giao dịch."""
+        valid_records = []
+        seen_transactions = {}
+        for row in self.raw_records:
+            try:
+                session_id = str(row["session ID"]).strip()
+                transaction_id = str(row["order"]).strip()
+                item = str(row["page 2 (clothing model)"]).strip()
+                # Check numeric transaction order.
+                order_value = float(transaction_id)
+                if order_value <= 0:
+                    raise ValueError
+                # Each session should have one click per order.
+                transaction_key = (session_id, transaction_id)
+                if transaction_key in seen_transactions:
+                    raise ValueError
+                seen_transactions[transaction_key] = True
+                valid_records.append(row)
+            except (KeyError, TypeError, ValueError):
+                self.invalid_records += 1
+        self.raw_records = valid_records
+        return valid_records
+    single_product_sessions = 0
+    multiple_repeat_sessions = 0
+    unique_product_counts = []
+    repeated_product_counts = []
 
 class DataPreprocessor:
     """Làm sạch các hàng giao dịch và xây dựng một SequenceDatabase."""
@@ -116,32 +218,6 @@ class SequenceDatabaseManager:
         self._validate_database()
         return self.database.sequences[sequence_id]
 
-    def summary(self):
-        self._validate_database()
-        sequences = self.database.sequences
-        lengths = [
-            len(sequence)
-            for sequence in sequences.values()
-        ]
-        unique_items = {
-            item
-            for sequence in sequences.values()
-            for itemset in sequence
-            for item in itemset
-        }
-        total_sequences = len(sequences)
-        total_transactions = sum(lengths)
-        return {
-            "total_sequences": total_sequences,
-            "total_transactions": total_transactions,
-            "total_unique_items": len(unique_items),
-            "mean_sequence_length": (
-                total_transactions / total_sequences
-                if total_sequences else 0
-            ),
-            "min_sequence_length": min(lengths, default=0),
-            "max_sequence_length": max(lengths, default=0)
-        }
     def save(self, file_path):
         """Save the sequence database to a CSV file."""
         database = self.get_database()
