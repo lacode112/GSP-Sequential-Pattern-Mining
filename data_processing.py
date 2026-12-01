@@ -30,14 +30,21 @@ class DataLoader:
     """Đọc và kiểm tra tính hợp lệ của tệp CSV thô."""
 
     @staticmethod
-    def load_csv(file_path: str | Path) -> list[dict[str, str]]:
-        """Load rows from CSV and validate the required column names."""
+    def load_csv(
+        file_path: str | Path,
+        delimiter: str = ";",
+    ) -> list[dict[str, str]]:
+        """Load rows from CSV.
+
+        delimiter=";" for the raw E-shop file (default),
+        delimiter="," for a sequence database saved by SequenceDatabaseManager.save().
+        """
         path = Path(file_path)
         if not path.exists():
             raise FileNotFoundError(f"Dataset not found: {path}")
 
         with path.open("r", encoding="utf-8-sig", newline="") as file:
-            reader = csv.DictReader(file, delimiter=";")
+            reader = csv.DictReader(file, delimiter=delimiter)
 
             columns = set(reader.fieldnames or [])
             records = list(reader)
@@ -259,7 +266,7 @@ class SequenceDatabaseManager:
         print(f"Sequence database saved to: {path}")
     def load(self, file_path):
         """Load a CSV file and reconstruct the sequence database."""
-        records = DataLoader.load_csv(file_path)
+        records = DataLoader.load_csv(file_path, delimiter=",")
         self.database = DataPreprocessor.to_sequence_database(
             records,
             item_separator=";"
