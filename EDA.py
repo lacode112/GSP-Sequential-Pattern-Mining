@@ -39,12 +39,13 @@ def analyze_sequence_database(database, output_dir=None, top_n=20):
 
     print(f"Total sessions (N): {N:,}")
     print(f"Total clicks: {sum(sequence_lengths):,}")
-    print(f"Unique products: {len(set(
+    unique_products = len({
         item
         for sequence in sequences.values()
         for itemset in sequence
         for item in itemset
-    )):,}")
+    })
+    print(f"Unique products: {unique_products:,}")
 
     print("\nĐộ dài sessions:")
     display(length_stats.describe())
