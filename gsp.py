@@ -76,9 +76,45 @@ class CandidatePruner:
         }
 
 
-# =============================================================================
 # TV3 - Support Counting và GSP Controller
-# =============================================================================
-# class SupportCounter:
+class SupportCounter:
+    
+    @staticmethod
+    def is_subsequence(candidate: Sequence, sequence: Sequence) -> bool:
+        """Kiểm tra coi candidate có đúng là subseq của sq ko"""
+        #itemset của cand phải nằm trong itemset tương ứng của seq
+        candidate_index = 0
 
-# class GSP:
+        for itemset in sequence:
+            if candidate[candidate_index].issubset(itemset): #kiểm tra tập con
+                candidate_index += 1
+                if candidate_index == len(candidate):
+                    return True
+                
+        return False
+
+    @staticmethod
+    def count_support(candidate: Sequence, sequences: Iterable[Sequence],) -> int:
+        """Đếm xem có bao nhiêu seq có chưa candidate"""
+        support_count = 0
+        for data_sequence in sequences:
+            if SupportCounter.is_subsequence(candidate, data_sequence):
+                support_count += 1
+        return support_count
+
+    @staticmethod
+    def get_frequent_sequences(candidates: Iterable[Sequence], sequences: Iterable[Sequence], min_support_count: int) -> set[Sequence]:
+        """Lấy các candidate đủ điều kiện minSup"""
+        frequent_sequences: set[Sequence] = set()
+        for candidate in candidates:
+            support_count = SupportCounter.count_support(candidate, sequences)
+            if support_count >= min_support_count:
+                frequent_sequences.add(candidate)
+        return frequent_sequences
+
+class GSP:
+    def __init__(self, sequences: Iterable[Sequence], min_support_count: int ):
+        self.sequences = list(sequences)
+        self.min_support_count = min_support_count
+        self.candidate_generator = CandidateGenerator()
+        self.candidate_pruner = CandidatePruner()
