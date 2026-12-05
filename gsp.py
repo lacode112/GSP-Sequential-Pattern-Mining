@@ -120,9 +120,58 @@ class SupportCounter:
 
         return frequent_sequences
 
+
 class GSP:
-    def __init__(self, sequences: Iterable[Sequence], min_support_count: int ):
+    def __init__(self, sequences: Iterable[Sequence], min_support_count: int):
         self.sequences = list(sequences)
         self.min_support_count = min_support_count
+        #khởi tạo
         self.candidate_generator = CandidateGenerator()
         self.candidate_pruner = CandidatePruner()
+
+    def get_frequent_items(self) -> set[str]:
+        """Lấy tất cả các item."""
+        items = {
+            item
+            for sequence in self.sequences
+            for itemset in sequence
+            for item in itemset}
+        return items
+
+    def run(self) -> dict[int, set[Sequence]]:
+        """thực hiện GSP"""
+        frequent_patterns = {}
+        #tập ứng viên C1 
+        items = self.get_frequent_items()
+        candidates = {(frozenset({item}),)for item in items}
+        #Đếm support và tập mẫu phổ biến L1
+        current_frequent = SupportCounter.get_frequent_sequences(candidates, self.sequences, self.min_support_count )
+        if not current_frequent:
+            return frequent_patterns
+
+        frequent_patterns[1] = current_frequent
+        #chỉ sài item phổ biến trong lúc sinh ứng viên
+        frequent_items = {item
+            for sequence in current_frequent
+            for itemset in sequence
+            for item in itemset}
+
+        #tìm các tập phổ biến tiếp theo
+        k = 1
+        while current_frequent:
+            candidates = self.candidate_generator.generate(current_frequent,frequent_items)
+            #Cắt cand không thỏa Apriori
+            candidates = self.candidate_pruner.prune(candidates,current_frequent)
+            if not candidates:
+                break
+            #Đếm supp và xác định tập phổ biến
+            next_frequent = SupportCounter.get_frequent_sequences(candidates,self.sequences,self.min_support_count)
+            if not next_frequent:
+                break
+
+            k += 1
+            frequent_patterns[k] = next_frequent
+            current_frequent = next_frequent
+
+        return frequent_patterns
+
