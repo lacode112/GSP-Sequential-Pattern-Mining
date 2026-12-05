@@ -1,11 +1,7 @@
-
 from __future__ import annotations
-
 from typing import Iterable
-
 Itemset = frozenset[str]
 Sequence = tuple[Itemset, ...]
-
 
 def sequence_length(sequence: Sequence) -> int:
     return sum(len(itemset) for itemset in sequence)
@@ -76,11 +72,12 @@ class CandidatePruner:
         }
 
 
-# TV3 - Support Counting và GSP Controller
 class SupportCounter:
     
     @staticmethod
-    def is_subsequence(candidate: Sequence, sequence: Sequence) -> bool:
+    def is_subsequence(
+        candidate: Sequence, 
+        sequence: Sequence) -> bool:
         """Kiểm tra coi candidate có đúng là subseq của sq ko"""
         #itemset của cand phải nằm trong itemset tương ứng của seq
         candidate_index = 0
@@ -94,22 +91,33 @@ class SupportCounter:
         return False
 
     @staticmethod
-    def count_support(candidate: Sequence, sequences: Iterable[Sequence],) -> int:
-        """Đếm xem có bao nhiêu seq có chưa candidate"""
+    def count_support(
+        candidate: Sequence, #kiểm tra 1 cand 1 lần
+        sequences: Iterable[Sequence],) -> int: #duyệt seq của data ktra rồi ra số supcount
+        
+        """Đếm xem có bao nhiêu seq có chứa candidate"""
         support_count = 0
+
         for data_sequence in sequences:
             if SupportCounter.is_subsequence(candidate, data_sequence):
                 support_count += 1
+
         return support_count
 
     @staticmethod
-    def get_frequent_sequences(candidates: Iterable[Sequence], sequences: Iterable[Sequence], min_support_count: int) -> set[Sequence]:
+    def get_frequent_sequences(
+        candidates: Iterable[Sequence], #duyệt seq candiate gọi count_support cho từng cái
+        sequences: Iterable[Sequence], #duyệt seq trong data cho count_support
+        min_support_count: int) -> set[Sequence]: #lấy minsup rồi ra tập phổ biến
+        
         """Lấy các candidate đủ điều kiện minSup"""
         frequent_sequences: set[Sequence] = set()
+
         for candidate in candidates:
             support_count = SupportCounter.count_support(candidate, sequences)
             if support_count >= min_support_count:
                 frequent_sequences.add(candidate)
+
         return frequent_sequences
 
 class GSP:
