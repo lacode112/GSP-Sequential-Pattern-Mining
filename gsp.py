@@ -74,7 +74,6 @@ class CandidatePruner:
 
 class SupportCounter:
     
-    @staticmethod
     def is_subsequence(
         candidate: Sequence, 
         sequence: Sequence) -> bool:
@@ -87,29 +86,23 @@ class SupportCounter:
                 candidate_index += 1
                 if candidate_index == len(candidate):
                     return True
-                
         return False
 
-    @staticmethod
     def count_support(
         candidate: Sequence, #kiểm tra 1 cand 1 lần
         sequences: Iterable[Sequence],) -> int: #duyệt seq của data ktra rồi ra số supcount
-        
         """Đếm xem có bao nhiêu seq có chứa candidate"""
         support_count = 0
 
         for data_sequence in sequences:
             if SupportCounter.is_subsequence(candidate, data_sequence):
                 support_count += 1
-
         return support_count
 
-    @staticmethod
     def get_frequent_sequences(
         candidates: Iterable[Sequence], #duyệt seq candiate gọi count_support cho từng cái
         sequences: Iterable[Sequence], #duyệt seq trong data cho count_support
         min_support_count: int) -> set[Sequence]: #lấy minsup rồi ra tập phổ biến
-        
         """Lấy các candidate đủ điều kiện minSup"""
         frequent_sequences: set[Sequence] = set()
 
@@ -117,61 +110,55 @@ class SupportCounter:
             support_count = SupportCounter.count_support(candidate, sequences)
             if support_count >= min_support_count:
                 frequent_sequences.add(candidate)
-
         return frequent_sequences
-
 
 class GSP:
     def __init__(self, sequences: Iterable[Sequence], min_support_count: int):
-        self.sequences = list(sequences)
+        self.sequences = sequences
         self.min_support_count = min_support_count
-        #khởi tạo
         self.candidate_generator = CandidateGenerator()
         self.candidate_pruner = CandidatePruner()
 
     def get_frequent_items(self) -> set[str]:
-        """Lấy tất cả các item."""
-        items = {
-            item
-            for sequence in self.sequences
-            for itemset in sequence
-            for item in itemset}
+        """Lấy ra các item trong data để tạo c1 tập itemset 1 phần tử"""
+        items = set() #ko lấy trùng
+        for sequence in self.sequences:
+            for itemset in sequence:
+                for item in itemset:
+                    items.add(item)
         return items
 
     def run(self) -> dict[int, set[Sequence]]:
         """thực hiện GSP"""
-        frequent_patterns = {}
-        #tập ứng viên C1 
+        frequent_patterns = {} #toàn bộ tập phổ biến theo từng bậc số phần tử
         items = self.get_frequent_items()
-        candidates = {(frozenset({item}),)for item in items}
-        #Đếm support và tập mẫu phổ biến L1
-        current_frequent = SupportCounter.get_frequent_sequences(candidates, self.sequences, self.min_support_count )
-        if not current_frequent:
+        candidates = set()
+        for item in items:
+            candidates.add((frozenset({item}),)) #tập c1
+        current_frequent = SupportCounter.get_frequent_sequences(candidates, self.sequences, self.min_support_count) #đếm sup ra l1
+        if len(current_frequent) == 0:
             return frequent_patterns
 
-        frequent_patterns[1] = current_frequent
-        #chỉ sài item phổ biến trong lúc sinh ứng viên
-        frequent_items = {item
-            for sequence in current_frequent
-            for itemset in sequence
-            for item in itemset}
+        frequent_patterns[1] = current_frequent #lưu current_frequent vô là tập phổ biến 1 pt
+        #lấy item phổ biến từ current_frequent là các item được dùng để tạo tập mới
+        frequent_items = set()
+        for sequence in current_frequent:
+            for itemset in sequence:
+                for item in itemset:
+                    frequent_items.add(item)
 
         #tìm các tập phổ biến tiếp theo
         k = 1
         while current_frequent:
             candidates = self.candidate_generator.generate(current_frequent,frequent_items)
-            #Cắt cand không thỏa Apriori
             candidates = self.candidate_pruner.prune(candidates,current_frequent)
-            if not candidates:
+            if len(candidates) == 0:
                 break
-            #Đếm supp và xác định tập phổ biến
             next_frequent = SupportCounter.get_frequent_sequences(candidates,self.sequences,self.min_support_count)
-            if not next_frequent:
+            if len(next_frequent) == 0:
                 break
-
             k += 1
             frequent_patterns[k] = next_frequent
             current_frequent = next_frequent
-
         return frequent_patterns
 
