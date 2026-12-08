@@ -1,109 +1,164 @@
-"""Core components for the GSP sequential pattern mining algorithm.
-
-Representation convention:
-    Sequence = tuple[frozenset[str], ...]
-    Itemset  = frozenset[str]
-
-The group should implement and test the TODO methods below. Keep support
-counting at the data-sequence level: one sequence contributes at most one
-count to a pattern, even if the pattern occurs multiple times in that sequence.
-"""
-
 from __future__ import annotations
-
 from typing import Iterable
-
-from data_processing import SequenceDatabase
-
 Itemset = frozenset[str]
 Sequence = tuple[Itemset, ...]
 
+def sequence_length(sequence: Sequence) -> int:
+    return sum(len(itemset) for itemset in sequence)
 
 class CandidateGenerator:
-    """Generate candidate (k+1)-sequences from frequent k-sequences."""
+    @staticmethod
+    def s_extension(sequence: Sequence, item: str) -> Sequence:
+        return sequence + (frozenset({item}),)
+
+    @staticmethod
+    def i_extension(sequence: Sequence, item: str) -> Sequence | None:
+        last_itemset = sequence[-1]
+        if item <= max(last_itemset):
+            return None
+        return sequence[:-1] + (last_itemset | {item},)
 
     def generate(
         self,
         frequent_sequences: Iterable[Sequence],
         frequent_items: Iterable[str],
     ) -> set[Sequence]:
-        """Generate candidates using i-extension and s-extension.
+        items = sorted(set(frequent_items))
+        candidates: set[Sequence] = set()
 
-        TODO:
-        1. Implement i-extension: append an item to the final itemset while
-           preserving the agreed item ordering.
-        2. Implement s-extension: append a new singleton itemset.
-        3. Avoid duplicate candidates.
-        """
-        raise NotImplementedError("Candidate generation has not been implemented.")
+        for sequence in frequent_sequences:
+            for item in items:
+                candidates.add(self.s_extension(sequence, item))
+
+                extended = self.i_extension(sequence, item)
+                if extended is not None:
+                    candidates.add(extended)
+
+        return candidates
 
 
 class CandidatePruner:
-    """Prune candidates that violate the Apriori property."""
+    @staticmethod
+    def immediate_subsequences(sequence: Sequence) -> set[Sequence]:
+        subsequences: set[Sequence] = set()
+
+        for position, itemset in enumerate(sequence):
+            for item in itemset:
+                reduced = itemset - {item}
+                if reduced:
+                    sub = sequence[:position] + (reduced,) + sequence[position + 1:]
+                else:
+                    sub = sequence[:position] + sequence[position + 1:]
+                subsequences.add(sub)
+
+        return subsequences
+
+    def is_prunable(self, candidate: Sequence, frequent_sequences: set[Sequence]) -> bool:
+        return any(
+            sub not in frequent_sequences
+            for sub in self.immediate_subsequences(candidate)
+        )
 
     def prune(
         self,
         candidates: Iterable[Sequence],
         frequent_sequences: set[Sequence],
     ) -> set[Sequence]:
-        """Keep candidates whose required immediate subsequences are frequent.
-
-        TODO:
-        1. Generate all immediate subsequences by removing one item.
-        2. If an itemset becomes empty, remove that itemset from the sequence.
-        3. Remove a candidate if any required (k)-subsequence is infrequent.
-        """
-        raise NotImplementedError("Candidate pruning has not been implemented.")
+        frequent_sequences = set(frequent_sequences)
+        return {
+            candidate
+            for candidate in candidates
+            if not self.is_prunable(candidate, frequent_sequences)
+        }
 
 
 class SupportCounter:
-    """Check subsequence containment and count candidate support."""
+    
+    def is_subsequence(
+        candidate: Sequence, 
+        sequence: Sequence) -> bool:
+        """Kiểm tra coi candidate có đúng là subseq của sq ko"""
+        #itemset của cand phải nằm trong itemset tương ứng của seq
+        candidate_index = 0
 
-    @staticmethod
-    def is_subsequence(pattern: Sequence, data_sequence: Sequence) -> bool:
-        """Return True if every pattern itemset is contained in order.
-
-        TODO: implement an ordered subsequence check. A pattern itemset must
-        be a subset of a matched data itemset.
-        """
-        raise NotImplementedError("Subsequence checking has not been implemented.")
+        for itemset in sequence:
+            if candidate[candidate_index].issubset(itemset): #kiểm tra tập con
+                candidate_index += 1
+                if candidate_index == len(candidate):
+                    return True
+        return False
 
     def count_support(
-        self,
-        candidate: Sequence,
-        database: SequenceDatabase,
-    ) -> int:
-        """Count how many distinct data sequences contain the candidate.
+        candidate: Sequence, #kiểm tra 1 cand 1 lần
+        sequences: Iterable[Sequence],) -> int: #duyệt seq của data ktra rồi ra số supcount
+        """Đếm xem có bao nhiêu seq có chứa candidate"""
+        support_count = 0
 
-        TODO: count each sequence ID no more than once.
-        """
-        raise NotImplementedError("Support counting has not been implemented.")
+        for data_sequence in sequences:
+            if SupportCounter.is_subsequence(candidate, data_sequence):
+                support_count += 1
+        return support_count
 
+    def get_frequent_sequences(
+        candidates: Iterable[Sequence], #duyệt seq candiate gọi count_support cho từng cái
+        sequences: Iterable[Sequence], #duyệt seq trong data cho count_support
+        min_support_count: int) -> set[Sequence]: #lấy minsup rồi ra tập phổ biến
+        """Lấy các candidate đủ điều kiện minSup"""
+        frequent_sequences: set[Sequence] = set()
+
+        for candidate in candidates:
+            support_count = SupportCounter.count_support(candidate, sequences)
+            if support_count >= min_support_count:
+                frequent_sequences.add(candidate)
+        return frequent_sequences
 
 class GSP:
-    """Coordinate the level-wise GSP mining process."""
+    def __init__(self, sequences: Iterable[Sequence], min_support_count: int):
+        self.sequences = sequences
+        self.min_support_count = min_support_count
+        self.candidate_generator = CandidateGenerator()
+        self.candidate_pruner = CandidatePruner()
 
-    def __init__(self) -> None:
-        self.generator = CandidateGenerator()
-        self.pruner = CandidatePruner()
-        self.counter = SupportCounter()
+    def get_frequent_items(self) -> set[str]:
+        """Lấy ra các item trong data để tạo c1 tập itemset 1 phần tử"""
+        items = set() #ko lấy trùng
+        for sequence in self.sequences:
+            for itemset in sequence:
+                for item in itemset:
+                    items.add(item)
+        return items
 
-    def fit(
-        self,
-        database: SequenceDatabase,
-        min_support: int | float,
-    ) -> dict[Sequence, int]:
-        """Mine and return {frequent_sequence: absolute_support}.
+    def run(self) -> dict[int, set[Sequence]]:
+        """thực hiện GSP"""
+        frequent_patterns = {} #toàn bộ tập phổ biến theo từng bậc số phần tử
+        items = self.get_frequent_items()
+        candidates = set()
+        for item in items:
+            candidates.add((frozenset({item}),)) #tập c1
+        current_frequent = SupportCounter.get_frequent_sequences(candidates, self.sequences, self.min_support_count) #đếm sup ra l1
+        if len(current_frequent) == 0:
+            return frequent_patterns
 
-        TODO:
-        1. Convert relative MinSup (0 < float <= 1) to an absolute threshold,
-           if the group chooses to support relative thresholds.
-        2. Count frequent 1-sequences.
-        3. Iteratively generate, prune, and count candidates of length k+1.
-        4. Stop when no frequent candidates remain.
-        5. Return all frequent sequences and their absolute support counts.
+        frequent_patterns[1] = current_frequent #lưu current_frequent vô là tập phổ biến 1 pt
+        #lấy item phổ biến từ current_frequent là các item được dùng để tạo tập mới
+        frequent_items = set()
+        for sequence in current_frequent:
+            for itemset in sequence:
+                for item in itemset:
+                    frequent_items.add(item)
 
-        Document clearly whether the public API accepts absolute support,
-        relative support, or both.
-        """
-        raise NotImplementedError("The GSP algorithm has not been implemented.")
+        #tìm các tập phổ biến tiếp theo
+        k = 1
+        while current_frequent:
+            candidates = self.candidate_generator.generate(current_frequent,frequent_items)
+            candidates = self.candidate_pruner.prune(candidates,current_frequent)
+            if len(candidates) == 0:
+                break
+            next_frequent = SupportCounter.get_frequent_sequences(candidates,self.sequences,self.min_support_count)
+            if len(next_frequent) == 0:
+                break
+            k += 1
+            frequent_patterns[k] = next_frequent
+            current_frequent = next_frequent
+        return frequent_patterns
+
