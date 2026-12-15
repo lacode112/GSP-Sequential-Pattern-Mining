@@ -72,7 +72,10 @@ class CandidatePruner:
         }
 
 class SupportCounter:
+    @staticmethod
     def is_subsequence(candidate: Sequence, sequence: Sequence) -> bool:
+        if not candidate:
+            return True 
         candidate_index = 0
         for itemset in sequence:
             if candidate[candidate_index].issubset(itemset):
@@ -82,6 +85,7 @@ class SupportCounter:
                 
         return False
 
+    @staticmethod
     def count_support(candidate: Sequence, sequences: Iterable[Sequence]) -> int: 
         support_count = 0
         for data_sequence in sequences:
@@ -90,23 +94,24 @@ class SupportCounter:
 
         return support_count
 
+    @staticmethod
     def get_frequent_sequences(
         candidates: Iterable[Sequence], 
         sequences: Iterable[Sequence],
-        min_support_count: int) -> set[Sequence]:
+        min_support_count: int) -> dict[Sequence, int]:
         
-        frequent_sequences: set[Sequence] = set()
+        frequent_sequences = {}
         for candidate in candidates:
             support_count = SupportCounter.count_support(candidate, sequences)
             if support_count >= min_support_count:
-                frequent_sequences.add(candidate)
+                frequent_sequences[candidate] = support_count
 
         return frequent_sequences
 
 class GSP:
 
     def __init__(self, sequences: Iterable[Sequence], min_support_count: int):
-        self.sequences = sequences
+        self.sequences = tuple(sequences)
         self.min_support_count = min_support_count
         self.candidate_generator = CandidateGenerator()
         self.candidate_pruner = CandidatePruner()
@@ -120,7 +125,7 @@ class GSP:
 
         return items
 
-    def run(self) -> dict[int, set[Sequence]]:
+    def run(self) -> dict[int, dict[Sequence, int]]:
         frequent_patterns = {}
         items = self.get_frequent_items()
         candidates = set()
@@ -142,7 +147,7 @@ class GSP:
         k = 1
         while current_frequent:
             candidates = self.candidate_generator.generate(current_frequent,frequent_items)
-            candidates = self.candidate_pruner.prune(candidates,current_frequent) 
+            candidates = self.candidate_pruner.prune(candidates,set(current_frequent)) 
             if len(candidates) == 0:
                 break
             next_frequent = SupportCounter.get_frequent_sequences(candidates,self.sequences,self.min_support_count)
