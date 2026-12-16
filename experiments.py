@@ -85,7 +85,7 @@ class ExperimentRunner:
 
         outputs = []
         for fraction in fractions:
-            chosen_ids = sequence_ids[: int(len(sequence_ids) * fraction)]
+            chosen_ids = sorted(sequence_ids[: int(len(sequence_ids) * fraction)], key=int)
             subset = SequenceDatabase({sid: database.sequences[sid] for sid in chosen_ids})
             outputs.append(self.run_one(subset, min_support))
         return outputs
