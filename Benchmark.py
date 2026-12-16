@@ -7,6 +7,11 @@ check = lib_module.is_subsequence_with_itemsets
 if hasattr(check, "__wrapped__"):
     lib_module.is_subsequence_with_itemsets = check.__wrapped__
 
+def _mot_tien_trinh(self, items, min_support=0, batch_size=100):
+    return dict(self._worker_batch(items, self.transactions, min_support))
+
+lib_module.GSP._support_python = _mot_tien_trinh
+
 class LibraryComparator:
     @staticmethod
     def normalize_custom(custom_results: dict, sequences) -> dict:

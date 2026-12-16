@@ -56,8 +56,7 @@ class CandidatePruner:
     def is_prunable(self, candidate: Sequence, frequent_sequences: set[Sequence]) -> bool:
         return any(
             sub not in frequent_sequences
-            for sub in self.immediate_subsequences(candidate)
-        )
+            for sub in self.immediate_subsequences(candidate))
 
     def prune(
         self,
@@ -68,8 +67,7 @@ class CandidatePruner:
         return {
             candidate
             for candidate in candidates
-            if not self.is_prunable(candidate, frequent_sequences)
-        }
+            if not self.is_prunable(candidate, frequent_sequences)}
 
 class SupportCounter:
     @staticmethod
