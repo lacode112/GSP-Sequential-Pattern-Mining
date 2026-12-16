@@ -25,6 +25,38 @@ class SequenceDatabase:
     def to_list(self) -> list[tuple[frozenset[str], ...]]:
         """Return the database sequences as a list."""
         return list(self.sequences.values())
+class EshopPreprocessor:
+    """Tền xử lý dữ liệu Eshop trước khi chuyển thành dữ liệu sequence"""
+
+    REQUIRED_COLUMNS = (
+        "session ID",
+        "order",
+        "page 2 (clothing model)"
+    )
+
+    def __init__(self, raw_records):
+        self.raw_records = raw_records
+
+    def to_records(self):
+        rows = sorted(
+            self.raw_records,
+            key=lambda row: (
+                DataPreprocessor._transaction_sort_key(
+                    row["session ID"]
+                ),
+                DataPreprocessor._transaction_sort_key(
+                    row["order"]
+                )
+            )
+        )
+        return [
+            {
+                "sequence_id": str(row["session ID"]),
+                "transaction_id": str(row["order"]),
+                "items": str(row["page 2 (clothing model)"])
+            }
+            for row in rows
+        ]
 
 class DataLoader:
     """Đọc và kiểm tra tính hợp lệ của tệp CSV thô."""
