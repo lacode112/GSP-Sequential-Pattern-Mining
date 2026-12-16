@@ -83,6 +83,124 @@ class DataLoader:
 
         return records
         
+
+class EshopPreprocessor:
+    """Preprocess E-shop clickstream data for sequence mining."""
+
+    REQUIRED_COLUMNS = (
+        "session ID",
+        "order",
+        "page 2 (clothing model)"
+    )
+
+    def __init__(self, raw_records):
+        self.raw_records = raw_records
+        # Thông tin thống kê về dữ liệu thô
+        self.original_count = len(raw_records)
+        self.missing_records = 0
+        self.duplicate_records = 0
+        self.invalid_records = 0
+
+        self.handle_missing_values()
+        self.remove_exact_duplicates()
+        self.validate_records()
+
+    def to_records(self):
+        rows = sorted(
+            self.raw_records,
+            key=lambda row: (
+                DataPreprocessor._transaction_sort_key(
+                    row["session ID"]
+                ),
+                DataPreprocessor._transaction_sort_key(
+                    row["order"]
+                )
+            )
+        )
+        return [
+            {
+                "sequence_id": str(row["session ID"]),
+                "transaction_id": str(row["order"]),
+                "items": str(row["page 2 (clothing model)"])
+            }
+            for row in rows
+        ]
+    def print_preprocessing_summary(self):
+        """Trực quan hóa kết quả tiền xử lý dữ liệu."""
+        remaining = len(self.raw_records)
+        print("Tổng quan về tiền xử lý dữ liệu E-shop")
+        print(f"Số bản ghi ban đầu:       {self.original_count:,}")
+        print(f"Số bản ghi thiếu:        {self.missing_records:,}")
+        print(f"Số bản ghi trùng:       {self.duplicate_records:,}")
+        print(f"Số bản ghi không hợp lệ:        {self.invalid_records:,}")
+        print(f"Số bản ghi được giữ lại:      {remaining:,}")
+
+        print("-" * 60)
+
+        print(
+            f"Số bản ghi bị loại bỏ: "
+            f"{self.original_count - remaining:,}"
+        )
+    def handle_missing_values(self):
+        """Loại bỏ các bản ghi thiếu thông tin chuỗi thiết yếu."""
+        valid_records = []
+        for row in self.raw_records:
+            if any(
+                row.get(column) is None
+                or str(row.get(column)).strip() == ""
+                for column in self.REQUIRED_COLUMNS
+            ):
+                self.missing_records += 1
+                continue
+            valid_records.append(row)
+        self.raw_records = valid_records
+        return valid_records
+    def remove_exact_duplicates(self):
+        """Loại bỏ các bản ghi thô trùng lặp chính xác."""
+        unique_records = []
+        seen = set()
+        for row in self.raw_records:
+            # Use all original columns to identify exact duplicates.
+            row_key = tuple(sorted(row.items()))
+            if row_key in seen:
+                self.duplicate_records += 1
+                continue
+            seen.add(row_key)
+            unique_records.append(row)
+        self.raw_records = unique_records
+        return unique_records
+    def validate_records(self):
+        """Kiểm tra các trường thiết yếu và định danh giao dịch."""
+        valid_records = []
+        seen_transactions = {}
+        for row in self.raw_records:
+            try:
+                session_id = str(row["session ID"]).strip()
+                transaction_id = str(row["order"]).strip()
+                item = str(row["page 2 (clothing model)"]).strip()
+                #Kt mã phiên và mã sản phẩm ko đc trống
+                if not session_id or not item:
+                    raise ValueError
+                #kt thứ tự giao dịch phải là giá trị số
+                order_value = float(transaction_id)
+                #kt thứ tự giao dịch phải lớn hơn 0
+                if order_value <= 0:
+                    raise ValueError
+                # Each session should have one click per order.
+                transaction_key = (session_id, transaction_id)
+                if transaction_key in seen_transactions:
+                    raise ValueError
+                seen_transactions[transaction_key] = True
+                valid_records.append(row)
+            except (KeyError, TypeError, ValueError):
+                self.invalid_records += 1
+        self.raw_records = valid_records
+        return valid_records
+    single_product_sessions = 0
+    multiple_repeat_sessions = 0
+    unique_product_counts = []
+    repeated_product_counts = []
+
 class DataPreprocessor:
     """Làm sạch các hàng giao dịch và xây dựng một SequenceDatabase."""
 
