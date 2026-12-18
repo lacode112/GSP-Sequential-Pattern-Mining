@@ -1,10 +1,6 @@
-from __future__ import annotations
 from typing import Iterable
 Itemset = frozenset[str]
 Sequence = tuple[Itemset, ...]
-
-def sequence_length(sequence: Sequence) -> int:
-    return sum(len(itemset) for itemset in sequence)
 
 class CandidateGenerator:
     @staticmethod
